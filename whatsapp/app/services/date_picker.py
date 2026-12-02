@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from calendar import month_name, monthrange
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
@@ -57,6 +58,53 @@ def day_list_rows(*, year: int, month: int, page: int = 0) -> list[tuple[str, st
 
 def format_event_date(year: int, month: int, day: int) -> str:
     return f"{day} {month_name[month]} {year}"
+
+
+def format_event_dates(year: int, month: int, days: list[int]) -> str:
+    """Format one or more days in the same month (e.g. 14–15 March 2026)."""
+    uniq = sorted({int(d) for d in days if isinstance(d, int) or str(d).isdigit()})
+    if not uniq:
+        return format_event_date(year, month, 1)
+    if len(uniq) == 1:
+        return format_event_date(year, month, uniq[0])
+    consecutive = uniq == list(range(uniq[0], uniq[-1] + 1))
+    if consecutive:
+        return f"{uniq[0]}–{uniq[-1]} {month_name[month]} {year}"
+    if len(uniq) == 2:
+        return f"{uniq[0]} and {uniq[1]} {month_name[month]} {year}"
+    head = ", ".join(str(d) for d in uniq[:-1])
+    return f"{head} and {uniq[-1]} {month_name[month]} {year}"
+
+
+def parse_event_day_numbers(text: str) -> list[int] | None:
+    """Parse day number(s) like '14', '14,15', '14 and 15', '14-15', '14th & 15th'."""
+    raw = (text or "").strip().lower()
+    if not raw:
+        return None
+    raw = re.sub(r"\b(\d{1,2})(?:st|nd|rd|th)\b", r"\1", raw)
+    raw = raw.replace("&", ",").replace("–", "-").replace("—", "-")
+    raw = re.sub(r"\s+and\s+", ",", raw)
+    raw = re.sub(r"\s+to\s+", "-", raw)
+    raw = re.sub(r"\s*,\s*", ",", raw)
+    raw = re.sub(r"\s*/\s*", "/", raw)
+    raw = re.sub(r"\s*-\s*", "-", raw)
+    raw = raw.strip(" .,!")
+
+    if re.fullmatch(r"\d{1,2}", raw):
+        day = int(raw)
+        return [day] if 1 <= day <= 31 else None
+
+    if re.fullmatch(r"\d{1,2}([,/\-]\d{1,2})+", raw):
+        days = [int(part) for part in re.split(r"[,/\-]", raw)]
+        if not all(1 <= d <= 31 for d in days):
+            return None
+        out: list[int] = []
+        for day in days:
+            if day not in out:
+                out.append(day)
+        return out if out else None
+
+    return None
 
 
 def iso_event_date(year: int, month: int, day: int) -> str:
@@ -131,3 +179,11 @@ def event_date_is_past(year: int, month: int, day: int, *, ref: date | None = No
         return False
     ref = ref or today_ist()
     return date(year, month, day) < ref
+
+
+def event_dates_are_past(year: int, month: int, days: list[int], *, ref: date | None = None) -> bool:
+    """True when the multi-day event has already ended (last day before today)."""
+    if not days:
+        return False
+    last = max(int(d) for d in days)
+    return event_date_is_past(year, month, last, ref=ref)

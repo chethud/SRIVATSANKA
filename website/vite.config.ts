@@ -4,7 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
-  const apiTarget = env.VITE_API_PROXY || process.env.VITE_API_PROXY || 'http://13.232.230.198';
+  const apiTarget =
+    env.VITE_API_PROXY || process.env.VITE_API_PROXY || 'https://inside.srivatsanka.com';
 
   return {
     plugins: [react(), tailwindcss()],

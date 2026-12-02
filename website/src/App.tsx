@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { DashboardLayout } from './components/Layout';
 import { GuestOnly } from './components/GuestOnly';
@@ -18,6 +19,27 @@ import AnalyticsPage from './pages/AnalyticsPage';
 import SettingsPage from './pages/SettingsPage';
 import BotTesterPage from './pages/BotTesterPage';
 import PhotosPage from './pages/PhotosPage';
+import MaintenanceControlPage from './pages/MaintenanceControlPage';
+import BillingConvertedDataPage from './pages/BillingConvertedDataPage';
+import { useAuth } from './context/AuthContext';
+
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { isBilling } = useAuth();
+  if (isBilling) return <Navigate to="/maintenance" replace />;
+  return <>{children}</>;
+}
+
+function BillingOnly({ children }: { children: ReactNode }) {
+  const { isBilling } = useAuth();
+  if (!isBilling) return <Navigate to="/" replace />;
+  return <>{children}</>;
+}
+
+function BillingHome() {
+  const { isBilling } = useAuth();
+  if (isBilling) return <Navigate to="/maintenance" replace />;
+  return <DashboardPage />;
+}
 
 export default function App() {
   return (
@@ -28,24 +50,40 @@ export default function App() {
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route element={<RequireAuth />}>
         <Route element={<DashboardLayout />}>
-        <Route index element={<DashboardPage />} />
-        <Route path="enquiries" element={<EnquiriesPage />} />
-        <Route path="orders" element={<OrdersPage />} />
-        <Route path="orders/:orderId" element={<OrderDetailPage />} />
-        <Route path="orders/:orderId/kitchen" element={<OrderCopyPage copyType="kitchen" />} />
-        <Route path="orders/:orderId/billing" element={<OrderCopyPage copyType="billing" />} />
-        <Route path="orders/:orderId/ours" element={<OrderCopyPage copyType="ours" />} />
-        <Route path="dishes" element={<DishesPage />} />
-        <Route path="vendors" element={<VendorsPage />} />
-        <Route path="workers" element={<WorkersPage />} />
-        <Route path="workers/:workerId" element={<WorkerDetailPage />} />
-        <Route path="invoices" element={<InvoicesPage />} />
-        <Route path="invoices/:uploadId" element={<InvoicesPage />} />
+        <Route index element={<BillingHome />} />
+        <Route
+          path="maintenance"
+          element={
+            <BillingOnly>
+              <MaintenanceControlPage />
+            </BillingOnly>
+          }
+        />
+        <Route
+          path="converted-data"
+          element={
+            <BillingOnly>
+              <BillingConvertedDataPage />
+            </BillingOnly>
+          }
+        />
+        <Route path="enquiries" element={<AdminOnly><EnquiriesPage /></AdminOnly>} />
+        <Route path="orders" element={<AdminOnly><OrdersPage /></AdminOnly>} />
+        <Route path="orders/:orderId" element={<AdminOnly><OrderDetailPage /></AdminOnly>} />
+        <Route path="orders/:orderId/kitchen" element={<AdminOnly><OrderCopyPage copyType="kitchen" /></AdminOnly>} />
+        <Route path="orders/:orderId/billing" element={<AdminOnly><OrderCopyPage copyType="billing" /></AdminOnly>} />
+        <Route path="orders/:orderId/ours" element={<AdminOnly><OrderCopyPage copyType="ours" /></AdminOnly>} />
+        <Route path="dishes" element={<AdminOnly><DishesPage /></AdminOnly>} />
+        <Route path="vendors" element={<AdminOnly><VendorsPage /></AdminOnly>} />
+        <Route path="workers" element={<AdminOnly><WorkersPage /></AdminOnly>} />
+        <Route path="workers/:workerId" element={<AdminOnly><WorkerDetailPage /></AdminOnly>} />
+        <Route path="invoices" element={<AdminOnly><InvoicesPage /></AdminOnly>} />
+        <Route path="invoices/:uploadId" element={<AdminOnly><InvoicesPage /></AdminOnly>} />
         <Route path="expenses" element={<Navigate to="/invoices" replace />} />
-        <Route path="analytics" element={<AnalyticsPage />} />
-        <Route path="bot-tester" element={<BotTesterPage />} />
-        <Route path="photos" element={<PhotosPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="analytics" element={<AdminOnly><AnalyticsPage /></AdminOnly>} />
+        <Route path="bot-tester" element={<AdminOnly><BotTesterPage /></AdminOnly>} />
+        <Route path="photos" element={<AdminOnly><PhotosPage /></AdminOnly>} />
+        <Route path="settings" element={<AdminOnly><SettingsPage /></AdminOnly>} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/login" replace />} />

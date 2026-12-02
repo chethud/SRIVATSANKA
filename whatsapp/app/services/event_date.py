@@ -484,6 +484,21 @@ def parse_event_date(text: str, now: datetime | None = None) -> datetime:
                 days_ahead = 7
             return _start_of_day(reference + timedelta(days=days_ahead))
 
+    # Multi-day labels: "14–15 march 2026", "14 and 15 march", "14,15 march 2026"
+    match = re.search(
+        r"\b(\d{1,2})\s*(?:–|-|to|,|/|&|and)\s*(\d{1,2})(?:\s*(?:–|-|to|,|/|&|and)\s*\d{1,2})*\s+"
+        r"(january|february|march|april|may|june|july|august|september|october|november|december|"
+        r"jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)(?:\s+(\d{4}))?\b",
+        lower,
+    )
+    if match:
+        day = int(match.group(1))
+        month = MONTHS[match.group(3)]
+        year = int(match.group(4)) if match.group(4) else reference.year
+        if not match.group(4) and _safe_date(year, month, day) < _start_of_day(reference) - timedelta(days=1):
+            year += 1
+        return _safe_date(year, month, day)
+
     match = re.search(
         r"\b(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december|"
         r"jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec)(?:\s+(\d{4}))?\b",

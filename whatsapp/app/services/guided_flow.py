@@ -109,11 +109,13 @@ from app.services.callback_time import (
 from app.services.date_picker import (
     EVENT_YEAR_HORIZON,
     YEAR_PAGE_SIZE,
-    format_event_date,
+    event_dates_are_past,
+    event_date_is_past,
+    format_event_dates,
     parse_day_id,
+    parse_event_day_numbers,
     parse_month_id,
     parse_year_id,
-    event_date_is_past,
     valid_calendar_day,
 )
 from app.services.message_intent import (
@@ -1116,13 +1118,17 @@ def _ask_confirm_event_date(
     year: int,
     month: int,
     day: int,
+    days: list[int] | None = None,
 ) -> AgentTurnResult:
-    if event_date_is_past(year, month, day):
+    day_list = sorted({int(d) for d in (days or [day])})
+    if not day_list:
+        day_list = [day]
+    if event_dates_are_past(year, month, day_list):
         return _past_event_date_turn(session, user_text, slot_key="event_day")
-    label = format_event_date(year, month, day)
+    label = format_event_dates(year, month, day_list)
     session.pending_event_year = year
     session.pending_event_month = f"{year:04d}-{month:02d}"
-    session.pending_event_day = day
+    session.pending_event_day = day_list[0]
     session.fields = EnquiryFields(
         **{
             **session.fields.model_dump(),
@@ -1131,7 +1137,10 @@ def _ask_confirm_event_date(
             "event_date": label,
         }
     )
-    reply = f"Just to confirm, your event date is {label}."
+    if len(day_list) > 1:
+        reply = f"Just to confirm, your event is on {label} ({len(day_list)} days)."
+    else:
+        reply = f"Just to confirm, your event date is {label}."
     track_question(session, reply, slot_key="event_date_confirm")
     record_exchange(session, user_text, reply)
     return AgentTurnResult(reply=reply, fields=session.fields)
@@ -1240,9 +1249,17 @@ def _is_full_event_date_phrase(text: str) -> bool:
     raw = (text or "").strip()
     if not raw or re.fullmatch(r"20\d{2}", raw) or re.fullmatch(r"\d{1,2}", raw):
         return False
+    # Bare multi-day lists ("14,15" / "14-15") are handled in the event_day step.
+    day_nums = parse_event_day_numbers(raw)
+    if day_nums and len(day_nums) >= 2:
+        return False
     if not looks_like_event_date(raw):
         return False
     if re.search(r"\b\d{1,2}[./\-]\d{1,2}(?:[./\-]\d{2,4})?\b", raw):
+        # Avoid treating day–day ranges (second number > 12) as day/month.
+        m = re.fullmatch(r"\s*(\d{1,2})\s*[./\-]\s*(\d{1,2})\s*", raw)
+        if m and int(m.group(2)) > 12:
+            return False
         return True
     from app.services.event_date import MONTHS
 
@@ -1311,6 +1328,25 @@ async def _handle_event_date_turn(
             day=int(session.pending_event_day or 1),
         )
 
+    if asked == "event_day":
+        day_nums = parse_event_day_numbers(text.strip())
+        if day_nums:
+            year = int(session.pending_event_year or 0)
+            month = int(str(session.pending_event_month or "0").split("-")[-1] or 0)
+            if year and month and all(valid_calendar_day(year, month, d) for d in day_nums):
+                return _ask_confirm_event_date(
+                    session,
+                    text,
+                    year=year,
+                    month=month,
+                    day=day_nums[0],
+                    days=day_nums,
+                )
+            reply = invalid_event_date_clarify()
+            track_question(session, reply, slot_key="event_day")
+            record_exchange(session, text, reply)
+            return AgentTurnResult(reply=reply, fields=session.fields)
+
     nl = None
     if _is_full_event_date_phrase(text):
         nl = _parse_picker_or_nl_date(session, text)
@@ -1353,16 +1389,6 @@ async def _handle_event_date_turn(
         return AgentTurnResult(reply=reply, fields=session.fields)
 
     if asked == "event_day":
-        if re.fullmatch(r"\d{1,2}", text.strip()):
-            day = int(text.strip())
-            year = int(session.pending_event_year or 0)
-            month = int(str(session.pending_event_month or "0").split("-")[-1] or 0)
-            if valid_calendar_day(year, month, day):
-                return _ask_confirm_event_date(session, text, year=year, month=month, day=day)
-            reply = invalid_event_date_clarify()
-            track_question(session, reply, slot_key="event_day")
-            record_exchange(session, text, reply)
-            return AgentTurnResult(reply=reply, fields=session.fields)
         reply = f"Please select a date in {cal_month_name[int(str(session.pending_event_month or '1').split('-')[-1] or 1)]}."
         track_question(session, reply, slot_key="event_day")
         record_exchange(session, text, reply)

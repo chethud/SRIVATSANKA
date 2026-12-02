@@ -132,6 +132,9 @@ class Settings(BaseSettings):
     # Owner dashboard login (JWT — multiple members can sign in at once)
     dashboard_username: str = "Admin"
     dashboard_password: str = "Admin@123"
+    # Billing / maintenance-popup controller (can activate monthly maintenance for Admin)
+    billing_username: str = "Crazy"
+    billing_password: str = "Amount"
     jwt_secret: str = "kannans-change-this-secret-in-production"
     jwt_expire_hours: int = 168  # 7 days per session
 

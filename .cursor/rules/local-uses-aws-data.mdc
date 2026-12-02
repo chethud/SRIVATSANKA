@@ -1,0 +1,16 @@
+---
+description: Local dashboard runs must always use AWS production API data
+alwaysApply: true
+---
+
+# Local run = AWS data
+
+When the user says **run locally**, **start local**, or similar:
+
+1. Start **only the Vite dashboard** (`website`) on `127.0.0.1:5174`.
+2. Point `VITE_API_PROXY` at `https://inside.srivatsanka.com` (not `127.0.0.1`, and not bare `http://13.232.230.198` — HTTP now redirects to HTTPS).
+3. Do **not** start the local FastAPI backend for a normal local run.
+4. Leave `VITE_API_URL` empty so the browser uses same-origin `/api` via the Vite proxy to AWS.
+5. Only start a local backend if the user explicitly asks to run against local SQLite / local API.
+
+Default local workflow: dashboard UI local + **all data from AWS**.

@@ -2,7 +2,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import {
   LayoutDashboard, MessageSquare, ShoppingBag, UtensilsCrossed, Users,
-  HardHat, FileText, BarChart3, Images, Settings,
+  HardHat, FileText, BarChart3, Images, Settings, Wallet, Database,
   LogOut, X,
 } from 'lucide-react';
 import { useEffect } from 'react';
@@ -13,6 +13,7 @@ import { CreateActionProvider } from '../context/CreateActionContext';
 import { LayoutProvider, SIDEBAR_EXPANDED, useLayout } from '../context/LayoutContext';
 import { PageSearchProvider } from '../context/PageSearchContext';
 import { BrandLogo } from './BrandLogo';
+import { MaintenancePopup } from './MaintenancePopup';
 import { TopNav } from './TopNav';
 // import { AIChatWidget } from './AIChatWidget';
 import { WhatsAppIcon } from './WhatsAppIcon';
@@ -51,10 +52,16 @@ function DashboardLayoutInner() {
   } = useLayout();
   const location = useLocation();
   const navigate = useNavigate();
-  const { logout, username } = useAuth();
+  const { logout, username, isBilling } = useAuth();
 
   const railCollapsed = !isMobileNav && sidebarCollapsed;
   const asideWidth = isMobileNav ? SIDEBAR_EXPANDED : sidebarWidth;
+  const visibleNav: typeof navItems = isBilling
+    ? [
+        { to: '/maintenance', label: 'Maintenance', icon: Wallet },
+        { to: '/converted-data', label: 'Converted data', icon: Database },
+      ]
+    : navItems;
 
   useEffect(() => {
     closeMobileNav();
@@ -110,13 +117,13 @@ function DashboardLayoutInner() {
         </div>
 
         <nav className="flex-1 overflow-y-auto overflow-x-hidden py-3 px-2 space-y-0.5 overscroll-contain">
-          {navItems.map(({ to, label, icon: Icon, badge }) => {
+          {visibleNav.map(({ to, label, icon: Icon, badge }) => {
             const count = badge?.(data);
             return (
               <NavLink
                 key={to}
                 to={to}
-                end={to === '/'}
+                end={to === '/' || to === '/maintenance' || to === '/converted-data'}
                 title={railCollapsed ? label : undefined}
                 onClick={() => {
                   if (isMobileNav) closeMobileNav();
@@ -194,6 +201,7 @@ function DashboardLayoutInner() {
         >
           <Outlet />
         </div>
+        {!isBilling && <MaintenancePopup />}
         {/* {!isWhatsAppChat && <AIChatWidget />} */}
       </main>
     </div>

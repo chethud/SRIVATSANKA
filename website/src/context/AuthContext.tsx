@@ -1,12 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { getAuthToken, login as apiLogin, setAuthToken, verifySession } from '../api/client';
+import {
+  type AuthRole,
+  getAuthToken,
+  login as apiLogin,
+  setAuthToken,
+  verifySession,
+} from '../api/client';
 import { isSupabaseAuth, supabase } from '../lib/supabase';
 
 interface AuthState {
   token: string | null;
   username: string | null;
+  role: AuthRole;
   loading: boolean;
-  login: (emailOrUsername: string, password: string) => Promise<void>;
+  login: (emailOrUsername: string, password: string) => Promise<AuthRole>;
   logout: () => void;
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
@@ -14,32 +21,43 @@ interface AuthState {
   isAuthenticated: boolean;
   usesSupabase: boolean;
   passwordRecovery: boolean;
+  isBilling: boolean;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
+
+function normalizeRole(role: string | null | undefined, username?: string | null): AuthRole {
+  if (role === 'billing') return 'billing';
+  if ((username || '').trim().toLowerCase() === 'crazy') return 'billing';
+  return 'admin';
+}
 
 function applySupabaseSession(
   session: { access_token: string; user: { email?: string | null; id: string } } | null,
   setToken: (t: string | null) => void,
   setUsername: (u: string | null) => void,
   setAuthenticated: (v: boolean) => void,
+  setRole: (r: AuthRole) => void,
 ) {
   if (session?.access_token) {
     setAuthToken(session.access_token);
     setToken(session.access_token);
     setUsername(session.user.email ?? session.user.id);
+    setRole('admin');
     setAuthenticated(true);
     return;
   }
   setAuthToken(null);
   setToken(null);
   setUsername(null);
+  setRole('admin');
   setAuthenticated(false);
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [username, setUsername] = useState<string | null>(null);
+  const [role, setRole] = useState<AuthRole>('admin');
   const [authenticated, setAuthenticated] = useState(false);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -61,20 +79,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ]);
           if (cancelled) return;
           if (data.session) {
-            applySupabaseSession(data.session, setToken, setUsername, setAuthenticated);
+            applySupabaseSession(data.session, setToken, setUsername, setAuthenticated, setRole);
             void verifySession()
               .then((me) => {
-                if (!cancelled) setUsername(me.username);
+                if (!cancelled) {
+                  setUsername(me.username);
+                  setRole(normalizeRole(me.role, me.username));
+                }
               })
               .catch(async (err) => {
                 const msg = err instanceof Error ? err.message : '';
                 if (!cancelled && supabase && msg.includes('Session expired')) {
                   await supabase.auth.signOut();
-                  applySupabaseSession(null, setToken, setUsername, setAuthenticated);
+                  applySupabaseSession(null, setToken, setUsername, setAuthenticated, setRole);
                 }
               });
           } else {
-            applySupabaseSession(null, setToken, setUsername, setAuthenticated);
+            applySupabaseSession(null, setToken, setUsername, setAuthenticated, setRole);
           }
           return;
         }
@@ -85,13 +106,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setAuthenticated(true);
         verifySession()
           .then((me) => {
-            if (!cancelled) setUsername(me.username);
+            if (!cancelled) {
+              setUsername(me.username);
+              setRole(normalizeRole(me.role, me.username));
+            }
           })
           .catch(() => {
             if (!cancelled) {
               setAuthToken(null);
               setToken(null);
               setUsername(null);
+              setRole('admin');
               setAuthenticated(false);
             }
           });
@@ -100,6 +125,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setAuthToken(null);
           setToken(null);
           setUsername(null);
+          setRole('admin');
           setAuthenticated(false);
         }
       } finally {
@@ -115,12 +141,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           setPasswordRecovery(true);
         }
         if (session?.access_token) {
-          applySupabaseSession(session, setToken, setUsername, setAuthenticated);
+          applySupabaseSession(session, setToken, setUsername, setAuthenticated, setRole);
           return;
         }
         if (event === 'SIGNED_OUT') {
           setPasswordRecovery(false);
-          applySupabaseSession(null, setToken, setUsername, setAuthenticated);
+          applySupabaseSession(null, setToken, setUsername, setAuthenticated, setRole);
         }
       });
       return () => {
@@ -146,20 +172,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const session = data.session;
       if (!session?.access_token) throw new Error('Sign in failed — no session returned');
       setPasswordRecovery(false);
-      applySupabaseSession(session, setToken, setUsername, setAuthenticated);
+      applySupabaseSession(session, setToken, setUsername, setAuthenticated, setRole);
       void verifySession()
-        .then((me) => setUsername(me.username))
+        .then((me) => {
+          setUsername(me.username);
+          setRole(normalizeRole(me.role, me.username));
+        })
         .catch(() => {
           /* Dashboard loads; API errors show in the data banner */
         });
-      return;
+      return 'admin' as AuthRole;
     }
 
     const res = await apiLogin(emailOrUsername, password);
+    const nextRole = normalizeRole(res.role, res.username);
     setAuthToken(res.access_token);
     setToken(res.access_token);
     setUsername(res.username);
+    setRole(nextRole);
     setAuthenticated(true);
+    // Fresh login always re-shows maintenance popup for Admin
+    try {
+      sessionStorage.removeItem('maintenance_popup_dismissed');
+    } catch {
+      /* ignore */
+    }
+    return nextRole;
   }, []);
 
   const requestPasswordReset = useCallback(async (email: string) => {
@@ -194,13 +232,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthToken(null);
     setToken(null);
     setUsername(null);
+    setRole('admin');
     setAuthenticated(false);
+    try {
+      sessionStorage.removeItem('maintenance_popup_dismissed');
+    } catch {
+      /* ignore */
+    }
   }, []);
 
   const value = useMemo(
     () => ({
       token,
       username,
+      role,
       loading,
       login,
       logout,
@@ -210,10 +255,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isAuthenticated: isSupabaseAuth ? authenticated : Boolean(token),
       usesSupabase: isSupabaseAuth,
       passwordRecovery,
+      isBilling: role === 'billing',
     }),
     [
       token,
       username,
+      role,
       loading,
       login,
       logout,

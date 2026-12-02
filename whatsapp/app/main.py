@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from app.config import settings
 from app.database import SessionLocal, init_db
 from app.middleware.auth import AuthMiddleware
-from app.routers import api, auth, chat, dev, orders, photos, resources, webhook
+from app.routers import api, auth, chat, dev, maintenance, orders, photos, resources, webhook
 from app.services.gemini_conversation import is_gemini_configured
 from app.services.scheduler import start_scheduler
 
@@ -116,6 +116,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(maintenance.router)
 app.include_router(webhook.router)
 app.include_router(api.router)
 app.include_router(chat.router)

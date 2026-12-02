@@ -81,14 +81,18 @@ async function clearLegacySession(path: string): Promise<void> {
   }
 }
 
+export type AuthRole = 'admin' | 'billing';
+
 export interface LoginResponse {
   access_token: string;
   token_type: string;
   username: string;
+  role?: AuthRole;
 }
 
 export interface AuthMe {
   username: string;
+  role?: AuthRole;
 }
 
 export async function login(username: string, password: string): Promise<LoginResponse> {
@@ -103,6 +107,31 @@ export async function login(username: string, password: string): Promise<LoginRe
 
 export async function verifySession(): Promise<AuthMe> {
   return apiFetch<AuthMe>('/api/auth/me');
+}
+
+export interface MaintenancePopupState {
+  active: boolean;
+  amount: string;
+  upiId: string;
+  payeeName: string;
+  canManage: boolean;
+}
+
+export async function getMaintenancePopup(): Promise<MaintenancePopupState> {
+  return apiFetch<MaintenancePopupState>('/api/maintenance');
+}
+
+export async function updateMaintenancePopup(payload: {
+  active?: boolean;
+  amount?: string;
+  upiId?: string;
+  payeeName?: string;
+}): Promise<MaintenancePopupState> {
+  return apiFetch<MaintenancePopupState>('/api/maintenance', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
 }
 
 export interface DashboardStats {
