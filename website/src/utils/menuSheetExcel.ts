@@ -127,7 +127,7 @@ function buildDayColumns(
       paxLine: formatPaxTimeLine(column) || (column.pax ? `${column.pax} Pax` : ''),
       amount:
         rawAmount != null ? Math.round(rawAmount * amountScale * 100) / 100 : null,
-      menu: menuRows(dishesForColumn(column, menuItems, extras, columns), extras.dishCategories, true),
+      menu: menuRows(dishesForColumn(column, menuItems, extras, columns), extras.dishCategories),
       fillSession: isCounterSubHeader(label) ? FILL.counter : FILL.session,
       titleIsSpec: false,
     });
@@ -147,7 +147,7 @@ function buildDayColumns(
           servingStyle: '',
           paxLine: enquiry.guestCount ? `${enquiry.guestCount} Pax` : '',
           amount: null,
-          menu: menuRows([], {}, true),
+          menu: [],
           fillSession: FILL.session,
           titleIsSpec: false,
         },

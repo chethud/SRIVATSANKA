@@ -159,7 +159,7 @@ function SessionBlock({
     setSavingCategory(true);
     try {
       const dishCategories = { ...extras.dishCategories };
-      if (category) dishCategories[id] = category;
+      if (category !== 'auto') dishCategories[id] = category;
       else delete dishCategories[id];
       const notes = serializeOrderNotes({ ...extras, dishCategories });
       onOrderUpdated(await updateEnquiry(order.id, { notes }));
@@ -261,7 +261,7 @@ function SessionBlock({
                 key={d.id}
                 orderId={order.id}
                 dish={d}
-                category={category}
+                category={extras.dishCategories?.[d.id] ?? 'auto'}
                 savingCategory={savingCategory}
                 onCategoryChange={(value) => void assignCategory(d.id, value)}
                 sessionOptions={resolveSessionTabs(extras.customSessions, [

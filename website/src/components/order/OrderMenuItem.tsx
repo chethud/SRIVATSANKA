@@ -1,4 +1,4 @@
-import { MENU_CATEGORIES } from '../../utils/menuCategories';
+import { MENU_CATEGORIES, suggestCategory } from '../../utils/menuCategories';
 import { useState } from 'react';
 import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { updateOrderDish, deleteOrderDish, type Enquiry, type EnquiryDish } from '../../api/client';
@@ -109,6 +109,7 @@ export function OrderMenuItem({
           disabled={savingCategory || saving}
           onChange={(e) => onCategoryChange(e.target.value)}
         >
+          <option value="auto">Auto ({suggestCategory(dish.dishName)})</option>
           <option value="">Uncategorized</option>
           {MENU_CATEGORIES.map((name) => <option key={name}>{name}</option>)}
         </select>
