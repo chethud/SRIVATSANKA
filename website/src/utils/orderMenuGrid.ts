@@ -76,6 +76,7 @@ function mapColumn(
     timeTo: c.timeTo ?? extras.mealSchedules?.[c.baseSession]?.timeTo ?? null,
     amount: c.amount ?? null,
     servingStyle: normalizeServingStyle(c.servingStyle),
+    subcategoriesEnabled: c.subcategoriesEnabled === true,
   };
 }
 
@@ -317,7 +318,7 @@ export function sessionLabelOptions(baseSession: string): string {
 
 export function stripMenuColumnsForSave(columns: MenuColumn[]): MenuColumn[] {
   return columns.map(
-    ({ id, date, sessionLabel, baseSession, pax, timeFrom, timeTo, amount, servingStyle }) => ({
+    ({ id, date, sessionLabel, baseSession, pax, timeFrom, timeTo, amount, servingStyle, subcategoriesEnabled }) => ({
       id,
       date,
       sessionLabel,
@@ -327,6 +328,7 @@ export function stripMenuColumnsForSave(columns: MenuColumn[]): MenuColumn[] {
       timeTo,
       amount: amount ?? null,
       servingStyle: servingStyle ?? null,
+      subcategoriesEnabled: subcategoriesEnabled === true,
     }),
   );
 }

@@ -160,6 +160,7 @@ export type MenuColumn = {
   amount: number | null;
   /** How this session is served: Buffet / Plantain leaf / Thali */
   servingStyle?: ServingStyle | null;
+  subcategoriesEnabled?: boolean;
 };
 
 export type OrderExtras = {

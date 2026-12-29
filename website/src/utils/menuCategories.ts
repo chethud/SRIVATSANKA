@@ -1,5 +1,7 @@
 import type { EnquiryDish } from '../api/client';
 
+import type { MenuColumn } from './orderNotes';
+
 export const MENU_CATEGORIES = [
   'Welcome Drink', 'Chaats', 'Soups', 'Starters', 'Salads', 'Live stations',
   'Breads', 'Main Course', 'Desserts', 'Italian Counter', 'Ice-creams',
@@ -27,15 +29,21 @@ export function suggestCategory(name: string): Category {
   return rules.find(([, pattern]) => pattern.test(key))?.[0] ?? 'Main Course';
 }
 
-export function supportsMenuCategories(session: string) {
-  return /^(lunch|dinner)$/i.test(session.trim());
+type CategorySession = Pick<MenuColumn, 'baseSession' | 'servingStyle' | 'subcategoriesEnabled'>;
+
+export function supportsMenuCategories(column: CategorySession) {
+  const session = column.baseSession.trim().toLowerCase();
+  return session === 'dinner' || (session === 'lunch' && column.servingStyle === 'Buffet');
+}
+
+export function categoriesEnabled(column: CategorySession) {
+  return column.subcategoriesEnabled === true && supportsMenuCategories(column);
 }
 
 type MenuRow = { category: string; dish?: EnquiryDish };
 
-export function menuRows(session: string, items: EnquiryDish[], assignments: Record<string, string> = {}): MenuRow[] {
-  if (!supportsMenuCategories(session)) return items.map(dish => ({ category: '', dish }));
-
+export function menuRows(session: CategorySession, items: EnquiryDish[], assignments: Record<string, string> = {}): MenuRow[] {
+  if (!categoriesEnabled(session)) return items.map(dish => ({ category: '', dish }));
 
   const groups = new Map<string, EnquiryDish[]>();
   for (const category of ['', ...MENU_CATEGORIES]) groups.set(category, []);

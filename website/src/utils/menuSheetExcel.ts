@@ -127,7 +127,7 @@ function buildDayColumns(
       paxLine: formatPaxTimeLine(column) || (column.pax ? `${column.pax} Pax` : ''),
       amount:
         rawAmount != null ? Math.round(rawAmount * amountScale * 100) / 100 : null,
-      menu: menuRows(column.baseSession, dishesForColumn(column, menuItems, extras, columns), extras.dishCategories),
+      menu: menuRows(column, dishesForColumn(column, menuItems, extras, columns), extras.dishCategories),
       fillSession: isCounterSubHeader(label) ? FILL.counter : FILL.session,
       titleIsSpec: false,
     });

@@ -35,7 +35,7 @@ import {
   updateColumnTime,
   type MenuColumn,
 } from '../../utils/orderMenuGrid';
-import { menuRows, supportsMenuCategories } from '../../utils/menuCategories';
+import { categoriesEnabled, MENU_CATEGORIES, menuRows, supportsMenuCategories } from '../../utils/menuCategories';
 import { OrderMenuItem } from './OrderMenuItem';
 
 export function OrderExcelMenuGrid({
@@ -153,8 +153,23 @@ function SessionBlock({
 }) {
   const items = dishesForColumn(column, menuItems, extras, columns);
   const [deleting, setDeleting] = useState(false);
-  const showCategories = supportsMenuCategories(column.baseSession);
+  const showCategories = categoriesEnabled(column);
   const [savingCategory, setSavingCategory] = useState(false);
+
+  async function toggleSubcategories() {
+    setSavingCategory(true);
+    try {
+      const menuColumns = stripMenuColumnsForSave(columns.map(c =>
+        c.id === column.id ? { ...c, subcategoriesEnabled: !showCategories } : c
+      ));
+      const notes = serializeOrderNotes({ ...extras, menuColumns });
+      onOrderUpdated(await updateEnquiry(order.id, { notes }));
+    } catch {
+      alert('Could not save the subcategory setting. Please try again.');
+    } finally {
+      setSavingCategory(false);
+    }
+  }
 
   async function assignCategory(id: string, category: string) {
     setSavingCategory(true);
@@ -203,10 +218,24 @@ function SessionBlock({
   return (
     <article id={`session-block-${column.id}`} className="excel-session-block">
       <header className="excel-session-head">
+        {supportsMenuCategories(column) && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={showCategories}
+            aria-label={`Subcategory for ${column.sessionLabel} on ${formatDate(column.date)}`}
+            disabled={savingCategory || deleting}
+            onClick={() => void toggleSubcategories()}
+            className="session-subcategory"
+          >
+            Subcategory
+            <span aria-hidden="true" />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => void removeSession()}
-          disabled={deleting}
+          disabled={deleting || savingCategory}
           className="excel-session-delete"
           title="Remove session"
           aria-label={`Remove ${column.sessionLabel} session`}
@@ -255,7 +284,7 @@ function SessionBlock({
           <p className="excel-session-empty">No dishes yet — search above and press Enter to add</p>
         ) : (
           <ul className="excel-dish-list">
-            {menuRows(column.baseSession, items, extras.dishCategories).map(({ category, dish: d }) => !d ? (
+            {menuRows(column, items, extras.dishCategories).map(({ category, dish: d }) => !d ? (
               <li key={category} className="menu-category-heading">{category}</li>
             ) : (
               <OrderMenuItem
@@ -561,6 +590,9 @@ function SessionAddDishForm({
   onOrderUpdated: (order: Enquiry) => void;
   onDishesCatalogUpdated?: () => Promise<void>;
 }) {
+  const [category, setCategory] = useState('auto');
+  const showCategories = categoriesEnabled(column);
+  useEffect(() => setCategory('auto'), [column.id, showCategories]);
   const [dishId, setDishId] = useState('');
   const [customDishName, setCustomDishName] = useState('');
   /** New typed dishes always go to the master Menu list (voice-note request). */
@@ -602,6 +634,7 @@ function SessionAddDishForm({
   }
 
   async function handleAdd(opts?: { dishIdOverride?: string; dishNameOverride?: string }) {
+    if (saving) return;
     setError('');
     let resolvedDishId = opts?.dishIdOverride ?? dishId;
     const customName = (opts?.dishNameOverride ?? customDishName).trim();
@@ -635,13 +668,30 @@ function SessionAddDishForm({
     setSaving(true);
     try {
       const shouldSaveCatalog = !resolvedDishId && Boolean(customName) && saveToCatalog;
-      const updated = await addOrderDish(order.id, {
+      let updated = await addOrderDish(order.id, {
         ...(resolvedDishId
           ? { dishId: resolvedDishId }
           : { dishName: customName, saveToCatalog: shouldSaveCatalog }),
         category: column.baseSession,
         menuColumnId: column.id,
       });
+
+      if (showCategories && category !== 'auto') {
+        try {
+          // Use the newly saved column map so assigning a course preserves the dish's session.
+          const notes = JSON.parse(updated.notes ?? '{}');
+          const previous = new Set(order.dishes?.map(d => d.id));
+          const added = updated.dishes?.filter(d =>
+            !previous.has(d.id) && notes.dishColumns?.[d.id] === column.id &&
+            (resolvedDishId ? d.dishId === resolvedDishId : d.dishName.trim().toLowerCase() === customName.toLowerCase())
+          );
+          if (added?.length !== 1) throw new Error('Could not identify the new dish');
+          notes.dishCategories = { ...notes.dishCategories, [added[0].id]: category };
+          updated = await updateEnquiry(order.id, { notes: JSON.stringify(notes) });
+        } catch {
+          setError('Dish added. The category could not be saved. Choose it beside the dish.');
+        }
+      }
 
       setDishId('');
       setCustomDishName('');
@@ -662,6 +712,21 @@ function SessionAddDishForm({
 
   return (
     <div className="excel-session-add">
+      {showCategories && (
+        <label className="excel-meta-field">
+          <span className="excel-meta-label">Category (optional)</span>
+          <select
+            className="form-select excel-meta-input excel-meta-input--wide"
+            value={category}
+            disabled={saving}
+            onChange={e => setCategory(e.target.value)}
+          >
+            <option value="auto">Auto by dish name</option>
+            <option value="">Uncategorized</option>
+            {MENU_CATEGORIES.map(name => <option key={name}>{name}</option>)}
+          </select>
+        </label>
+      )}
       <div className="excel-session-add-row">
         <DishSearchSelect
           dishes={availableDishes}
