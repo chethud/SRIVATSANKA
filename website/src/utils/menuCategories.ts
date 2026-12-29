@@ -27,14 +27,23 @@ export function suggestCategory(name: string): Category {
   return rules.find(([, pattern]) => pattern.test(key))?.[0] ?? 'Main Course';
 }
 
-export function menuRows(items: EnquiryDish[], assignments: Record<string, string> = {}) {
+export function supportsMenuCategories(session: string) {
+  return /^(lunch|dinner)$/i.test(session.trim());
+}
+
+type MenuRow = { category: string; dish?: EnquiryDish };
+
+export function menuRows(session: string, items: EnquiryDish[], assignments: Record<string, string> = {}): MenuRow[] {
+  if (!supportsMenuCategories(session)) return items.map(dish => ({ category: '', dish }));
+
+
   const groups = new Map<string, EnquiryDish[]>();
   for (const category of ['', ...MENU_CATEGORIES]) groups.set(category, []);
   for (const item of items) {
     const group = groups.get(assignments[item.id]) ?? groups.get(suggestCategory(item.dishName))!;
     group.push(item);
   }
-  const rows: { category: string; dish?: EnquiryDish }[] = [];
+  const rows: MenuRow[] = [];
   for (const [category, dishes] of groups) {
     if (category && dishes.length) rows.push({ category });
     for (const dish of dishes) rows.push({ category, dish });

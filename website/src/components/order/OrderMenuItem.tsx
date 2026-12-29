@@ -13,7 +13,7 @@ export function OrderMenuItem({
 }: {
   orderId: string;
   dish: EnquiryDish;
-  category: string;
+  category?: string;
   savingCategory: boolean;
   onCategoryChange: (category: string) => void;
   sessionOptions?: { id: string; label: string }[];
@@ -103,16 +103,18 @@ export function OrderMenuItem({
     <li className="order-menu-item">
       <div className="order-menu-item-name">
         {dish.dishName}
-        <select
-          aria-label={`Category for ${dish.dishName}`}
-          value={category}
-          disabled={savingCategory || saving}
-          onChange={(e) => onCategoryChange(e.target.value)}
-        >
-          <option value="auto">Auto ({suggestCategory(dish.dishName)})</option>
-          <option value="">Uncategorized</option>
-          {MENU_CATEGORIES.map((name) => <option key={name}>{name}</option>)}
-        </select>
+        {category !== undefined && (
+          <select
+            aria-label={`Category for ${dish.dishName}`}
+            value={category}
+            disabled={savingCategory || saving}
+            onChange={(e) => onCategoryChange(e.target.value)}
+          >
+            <option value="auto">Auto ({suggestCategory(dish.dishName)})</option>
+            <option value="">Uncategorized</option>
+            {MENU_CATEGORIES.map((name) => <option key={name}>{name}</option>)}
+          </select>
+        )}
       </div>
       <div className="order-menu-item-actions">
         <button

@@ -35,7 +35,7 @@ import {
   updateColumnTime,
   type MenuColumn,
 } from '../../utils/orderMenuGrid';
-import { menuRows } from '../../utils/menuCategories';
+import { menuRows, supportsMenuCategories } from '../../utils/menuCategories';
 import { OrderMenuItem } from './OrderMenuItem';
 
 export function OrderExcelMenuGrid({
@@ -153,6 +153,7 @@ function SessionBlock({
 }) {
   const items = dishesForColumn(column, menuItems, extras, columns);
   const [deleting, setDeleting] = useState(false);
+  const showCategories = supportsMenuCategories(column.baseSession);
   const [savingCategory, setSavingCategory] = useState(false);
 
   async function assignCategory(id: string, category: string) {
@@ -254,14 +255,14 @@ function SessionBlock({
           <p className="excel-session-empty">No dishes yet — search above and press Enter to add</p>
         ) : (
           <ul className="excel-dish-list">
-            {menuRows(items, extras.dishCategories).map(({ category, dish: d }) => !d ? (
+            {menuRows(column.baseSession, items, extras.dishCategories).map(({ category, dish: d }) => !d ? (
               <li key={category} className="menu-category-heading">{category}</li>
             ) : (
               <OrderMenuItem
                 key={d.id}
                 orderId={order.id}
                 dish={d}
-                category={extras.dishCategories?.[d.id] ?? 'auto'}
+                category={showCategories ? extras.dishCategories?.[d.id] ?? 'auto' : undefined}
                 savingCategory={savingCategory}
                 onCategoryChange={(value) => void assignCategory(d.id, value)}
                 sessionOptions={resolveSessionTabs(extras.customSessions, [
