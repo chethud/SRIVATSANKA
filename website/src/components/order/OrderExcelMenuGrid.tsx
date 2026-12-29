@@ -35,6 +35,7 @@ import {
   updateColumnTime,
   type MenuColumn,
 } from '../../utils/orderMenuGrid';
+import { menuRows } from '../../utils/menuCategories';
 import { OrderMenuItem } from './OrderMenuItem';
 
 export function OrderExcelMenuGrid({
@@ -152,6 +153,23 @@ function SessionBlock({
 }) {
   const items = dishesForColumn(column, menuItems, extras, columns);
   const [deleting, setDeleting] = useState(false);
+  const [savingCategory, setSavingCategory] = useState(false);
+
+  async function assignCategory(id: string, category: string) {
+    setSavingCategory(true);
+    try {
+      const dishCategories = { ...extras.dishCategories };
+      if (category) dishCategories[id] = category;
+      else delete dishCategories[id];
+      const notes = serializeOrderNotes({ ...extras, dishCategories });
+      onOrderUpdated(await updateEnquiry(order.id, { notes }));
+    } catch {
+      alert('Could not save the dish category. Please try again.');
+    } finally {
+      setSavingCategory(false);
+    }
+  }
+
   const [removed, setRemoved] = useState(false);
 
   async function removeSession() {
@@ -236,11 +254,16 @@ function SessionBlock({
           <p className="excel-session-empty">No dishes yet — search above and press Enter to add</p>
         ) : (
           <ul className="excel-dish-list">
-            {items.map((d) => (
+            {menuRows(items, extras.dishCategories).map(({ category, dish: d }) => !d ? (
+              <li key={category} className="menu-category-heading">{category}</li>
+            ) : (
               <OrderMenuItem
                 key={d.id}
                 orderId={order.id}
                 dish={d}
+                category={category}
+                savingCategory={savingCategory}
+                onCategoryChange={(value) => void assignCategory(d.id, value)}
                 sessionOptions={resolveSessionTabs(extras.customSessions, [
                   ...menuItems.map((m) => m.category),
                   ...(extras.menuColumns ?? []).map((c) => c.baseSession),

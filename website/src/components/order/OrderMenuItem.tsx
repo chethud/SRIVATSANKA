@@ -1,3 +1,4 @@
+import { MENU_CATEGORIES } from '../../utils/menuCategories';
 import { useState } from 'react';
 import { Check, Pencil, Trash2, X } from 'lucide-react';
 import { updateOrderDish, deleteOrderDish, type Enquiry, type EnquiryDish } from '../../api/client';
@@ -6,11 +7,15 @@ import { resolveSessionTabs } from '../../utils/mealSessions';
 export function OrderMenuItem({
   orderId,
   dish,
+  category, savingCategory, onCategoryChange,
   sessionOptions,
   onUpdated,
 }: {
   orderId: string;
   dish: EnquiryDish;
+  category: string;
+  savingCategory: boolean;
+  onCategoryChange: (category: string) => void;
   sessionOptions?: { id: string; label: string }[];
   onUpdated: (order: Enquiry) => void;
 }) {
@@ -96,7 +101,18 @@ export function OrderMenuItem({
 
   return (
     <li className="order-menu-item">
-      <span className="order-menu-item-name">{dish.dishName}</span>
+      <div className="order-menu-item-name">
+        {dish.dishName}
+        <select
+          aria-label={`Category for ${dish.dishName}`}
+          value={category}
+          disabled={savingCategory || saving}
+          onChange={(e) => onCategoryChange(e.target.value)}
+        >
+          <option value="">Uncategorized</option>
+          {MENU_CATEGORIES.map((name) => <option key={name}>{name}</option>)}
+        </select>
+      </div>
       <div className="order-menu-item-actions">
         <button
           type="button"

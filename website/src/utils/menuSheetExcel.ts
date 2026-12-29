@@ -1,3 +1,4 @@
+import { menuRows } from './menuCategories';
 import {
   formatEventDateRangeLabel,
   formatMenuExcelDateText,
@@ -87,15 +88,17 @@ type SessionBlock = {
   servingStyle: string;
   paxLine: string;
   amount: number | null;
-  dishNames: string[];
+
   fillSession: string;
   /** Extra / ritual titles that print in red (Garlands, …) */
   titleIsSpec: boolean;
 };
 
+type MenuSession = SessionBlock & { menu: ReturnType<typeof menuRows> };
+
 type DayColumn = {
   date: string;
-  sessions: SessionBlock[];
+  sessions: MenuSession[];
 };
 
 /**
@@ -104,14 +107,13 @@ type DayColumn = {
  */
 function buildDayColumns(
   enquiry: Enquiry,
-  copyType: 'kitchen' | 'billing' | 'ours',
   amountScale = 1,
 ): DayColumn[] {
   const extras = parseOrderNotes(enquiry.notes);
   const menuItems = (enquiry.dishes ?? []).filter((d) => !PREFERENCE_CATEGORIES.has(d.category));
   const columns = sortMenuColumns(resolveMenuColumns(extras, enquiry, menuItems));
 
-  const byDate = new Map<string, SessionBlock[]>();
+  const byDate = new Map<string, MenuSession[]>();
 
   for (const column of columns) {
     const date = normalizeDateOnly(column.date || enquiry.eventDate);
@@ -125,9 +127,7 @@ function buildDayColumns(
       paxLine: formatPaxTimeLine(column) || (column.pax ? `${column.pax} Pax` : ''),
       amount:
         rawAmount != null ? Math.round(rawAmount * amountScale * 100) / 100 : null,
-      dishNames: dishesForColumn(column, menuItems, extras, columns).map((d) =>
-        copyType === 'kitchen' && d.served ? `${d.dishName} ✓` : d.dishName,
-      ),
+      menu: menuRows(dishesForColumn(column, menuItems, extras, columns), extras.dishCategories, true),
       fillSession: isCounterSubHeader(label) ? FILL.counter : FILL.session,
       titleIsSpec: false,
     });
@@ -147,7 +147,7 @@ function buildDayColumns(
           servingStyle: '',
           paxLine: enquiry.guestCount ? `${enquiry.guestCount} Pax` : '',
           amount: null,
-          dishNames: ['No dishes added yet'],
+          menu: menuRows([], {}, true),
           fillSession: FILL.session,
           titleIsSpec: false,
         },
@@ -158,7 +158,7 @@ function buildDayColumns(
   return dayColumns;
 }
 
-function activeExtrasAsBlocks(enquiry: Enquiry): SessionBlock[] {
+function activeExtrasAsBlocks(enquiry: Enquiry): (SessionBlock & { dishNames: string[] })[] {
   const extras = parseOrderNotes(enquiry.notes);
   if (!extras.extrasEnabled) return [];
   return activeOrderExtraItems(extras.extraItems).map((item) => ({
@@ -194,7 +194,7 @@ function paintMergedRow(
   ws.mergeCells(row, 1, row, colCount);
   const cell = ws.getCell(row, 1);
   cell.value = value;
-  cell.font = opts.font ?? { name: 'Calibri', size: 11, bold: true };
+  cell.font = opts.font ?? { name: 'Verdana', size: 11, bold: true };
   if (opts.fill) cell.fill = solidFill(opts.fill);
   cell.alignment = opts.align ?? alignCenter;
   cell.border = border;
@@ -223,11 +223,11 @@ export async function appendMenuSheet(
   });
 
   const extras = parseOrderNotes(enquiry.notes);
-  const dayColumns = buildDayColumns(enquiry, copyType, amountScale);
+  const dayColumns = buildDayColumns(enquiry, amountScale);
   const colCount = dayColumns.length;
   const border = thinBorder();
-  const bold = { name: 'Calibri', size: 11, bold: true };
-  const normal = { name: 'Calibri', size: 11 };
+  const bold = { name: 'Verdana', size: 11, bold: true };
+  const normal = { name: 'Verdana', size: 11 };
   const colWidth = 34;
   const totalCharsWide = Math.max(40, Math.floor(colWidth * colCount * 0.9));
   const perColChars = Math.floor(colWidth * 0.9);
@@ -364,15 +364,21 @@ export async function appendMenuSheet(
         row += 1;
       }
 
-      for (const name of session.dishNames) {
+      for (const { category, dish } of session.menu) {
         const dishCell = ws.getCell(row, col);
+        const name = dish ? dish.dishName + (copyType === 'kitchen' && dish.served ? ' \u2713' : '') : category;
         dishCell.value = name;
-        dishCell.font = isKitchenSpecification(name)
-          ? { ...bold, color: { argb: FONT_RED } }
-          : normal;
+        if (!dish) {
+          dishCell.font = bold;
+          dishCell.fill = solidFill('FFC6EFCE');
+        } else {
+          dishCell.font = isKitchenSpecification(name)
+            ? { ...normal, color: { argb: FONT_RED } }
+            : normal;
+        }
         dishCell.alignment = alignLeftMiddle;
         dishCell.border = border;
-        ws.getRow(row).height = Math.max(ws.getRow(row).height || 0, 18);
+        ws.getRow(row).height = Math.max(ws.getRow(row).height || 0, wrappedRowHeight(name, perColChars, 16, 20));
         row += 1;
       }
     });
@@ -405,7 +411,7 @@ export async function appendMenuSheet(
       paintMergedRow(ws, row, colCount, session.label, {
         fill: titleIsRed ? undefined : session.fillSession,
         font: titleIsRed
-          ? { name: 'Calibri', size: 11, bold: true, color: { argb: FONT_RED } }
+          ? { name: 'Verdana', size: 11, bold: true, color: { argb: FONT_RED } }
           : bold,
         height: wrappedRowHeight(session.label, totalCharsWide, 14, 22),
       });
@@ -442,7 +448,7 @@ export async function appendMenuSheet(
         const lineIsSpec = isKitchenSpecification(name);
         paintMergedRow(ws, row, colCount, name, {
           font: lineIsSpec
-            ? { name: 'Calibri', size: 11, bold: true, color: { argb: FONT_RED } }
+            ? { name: 'Verdana', size: 11, bold: true, color: { argb: FONT_RED } }
             : normal,
           align: alignLeftMiddle,
           height: 18,
@@ -488,7 +494,7 @@ async function appendVenueMapQr(
   if (!mapUrl) return maxRowUsed;
 
   const border = thinBorder();
-  const bold = { name: 'Calibri', size: 11, bold: true };
+  const bold = { name: 'Verdana', size: 11, bold: true };
   let row = maxRowUsed + 2;
 
   paintMergedRow(ws, row, colCount, 'Venue — scan for directions', {

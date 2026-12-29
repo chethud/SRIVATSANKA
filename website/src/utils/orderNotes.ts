@@ -176,6 +176,7 @@ export type OrderExtras = {
   /** Excel-style columns: date + session label + pax/time per column */
   menuColumns?: MenuColumn[];
   /** Maps enquiry dish line id → menu column id */
+  dishCategories?: Record<string, string>;
   dishColumns?: Record<string, string>;
   /** Optional wedding extras (paniyaram, thambula, sweet box, etc.) */
   extrasEnabled?: boolean;
@@ -302,6 +303,7 @@ function hasStructuredNotes(parsed: Partial<OrderExtras>): boolean {
     'scheduleTimeTo' in parsed ||
     'mealSchedules' in parsed ||
     'menuColumns' in parsed ||
+    'dishCategories' in parsed ||
     'dishColumns' in parsed ||
     'extrasEnabled' in parsed ||
     'extraItems' in parsed ||
@@ -334,6 +336,7 @@ export function parseOrderNotes(notes: string | null | undefined): OrderExtras {
         scheduleTimeTo: parsed.scheduleTimeTo ?? null,
         mealSchedules: parsed.mealSchedules ?? {},
         menuColumns: parsed.menuColumns ?? [],
+        dishCategories: parsed.dishCategories ?? {},
         dishColumns: parsed.dishColumns ?? {},
         extrasEnabled: parsed.extrasEnabled ?? false,
         extraItems: Array.isArray(parsed.extraItems) ? parsed.extraItems : [],
